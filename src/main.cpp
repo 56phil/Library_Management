@@ -339,7 +339,7 @@ void addBookToLibrary(Library& aLibrary) {
              aLibrary.size());
     displayOneBook(aBook);
     resetMWin();
-    mvwprintw(mWin, 0, 9, buff);
+    mvwprintw(mWin, 0, 9, "%s", buff);
     wrefresh(mWin);
     resp = getch();
     if (resp != 'Y') {
@@ -530,7 +530,7 @@ void displayStringAtCenter(WINDOW* aWin, std::string str, ul onRow) {
     if (diff & 1) {
       xPos++;
     }
-    mvwprintw(aWin, onRow, xPos, str.c_str());
+    mvwprintw(aWin, onRow, xPos, "%s", str.c_str());
   }
   wrefresh(aWin);
 }
@@ -541,19 +541,19 @@ void displayBook(WINDOW* aWin, Book& b, ul r, ul tPos, ul aPos, ul iPos,
   if (tt.size() > maxW) {
     tt = tt.substr(0, maxW) + "...";
   }
-  mvwprintw(aWin, r, tPos, tt.c_str());
+  mvwprintw(aWin, r, tPos, "%s", tt.c_str());
 
   std::string ta(b.getAuthor());
   if (ta.size() > maxW) {
     ta = ta.substr(0, maxW) + "...";
   }
-  mvwprintw(aWin, r, aPos, ta.c_str());
+  mvwprintw(aWin, r, aPos, "%s", ta.c_str());
 
   std::string ti(b.getISBN());
   if (ti.size() > maxW) {
     ti = ti.substr(0, maxW) + "...";
   }
-  mvwprintw(aWin, r, iPos, ti.c_str());
+  mvwprintw(aWin, r, iPos, "%s", ti.c_str());
 }
 
 void displayCatalog(Library& aLibrary) {
@@ -594,7 +594,7 @@ void displayMenu() {
   displayStringAtCenter(oWin, m0, 3);
   unsigned r(5), c((maxCols - maxSizeInVector(menuDetail)) >> 1);
   for (auto s : menuDetail) {
-    mvwprintw(oWin, r++, c, s.c_str());
+    mvwprintw(oWin, r++, c, "%s", s.c_str());
   }
 }
 
@@ -628,7 +628,7 @@ int lastColForThis(WINDOW* aWin, std::string str) {
    objective: put the string on the far right side of the bottom row.
  */
 void tag(WINDOW* aWin, std::string str, ul r) {
-  mvwprintw(aWin, r, lastColForThis(aWin, str), str.c_str());
+  mvwprintw(aWin, r, lastColForThis(aWin, str), "%s", str.c_str());
 }
 
 /*
@@ -900,7 +900,7 @@ void getBookData(WINDOW* aWin, Book& aBook) {
 
 void displayOneBook(Book& aBook) {
   displayBookPrompt(mWin);
-  mvwprintw(mWin, 1, 9, aBook.getTitle().c_str());
-  mvwprintw(mWin, 2, 9, aBook.getAuthor().c_str());
-  mvwprintw(mWin, 3, 9, aBook.getISBN().c_str());
+  mvwprintw(mWin, 1, 9, "%s", aBook.getTitle().c_str());
+  mvwprintw(mWin, 2, 9, "%s", aBook.getAuthor().c_str());
+  mvwprintw(mWin, 3, 9, "%s", aBook.getISBN().c_str());
 }
