@@ -6,10 +6,16 @@
 3. Debugging. 
 ## Instructions
 - building from source:
--   Place source code in an empty directory.
--   To compile & link: 
+-   Clone the repository.
+-   Configure and build with CMake:
 ```bash
-g++ main.cpp book.cpp library.cpp -o lms -lboost_serialization -lncurses -std=c++20
+cmake --preset release
+cmake --build --preset release
+```
+-   To compile & link by hand instead:
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
 -To run:
 ```bash

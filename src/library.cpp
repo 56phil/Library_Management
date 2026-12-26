@@ -1,15 +1,26 @@
 // library.cpp
 
 #include "library.hpp"
+
 #include "lms_project.hpp"
 
-bool Library::empty() { return this->books.empty(); }
+#include <fstream>
+#include <iostream>
+#include <string>
 
-ul Library::size() { return this->books.size(); }
+bool Library::empty() const {
+  return this->books.empty();
+}
 
-void Library::addBook(Book &aBook) { books[aBook.getISBN()] = aBook; }
+ul Library::size() const {
+  return this->books.size();
+}
 
-bool Library::removeBook(Book &aBook) {
+void Library::addBook(const Book& aBook) {
+  books[aBook.getISBN()] = aBook;
+}
+
+bool Library::removeBook(const Book& aBook) {
   auto it =
       books.find(aBook.getISBN()); // Find the element in the unordered_map
 
@@ -20,35 +31,35 @@ bool Library::removeBook(Book &aBook) {
   return false; // Return false if element not found
 }
 
-void Library::displayAllBooks() {
-  for (const auto &aPair : books) {
+void Library::displayAllBooks() const {
+  for (const auto& aPair : books) {
     Book tmp;
     tmp = aPair.second;
     std::cout << tmp.formatBook();
   }
 }
 
-void Library::searchByAuthor(std::string &author, std::vector<Book> &results) {
+void Library::searchByAuthor(const std::string& author, vBook& results) const {
   results.clear();
-  for (auto aPair : books) {
+  for (const auto& aPair : books) {
     if (aPair.second.getAuthor() == author) {
       results.emplace_back(aPair.second);
     }
   }
 }
 
-void Library::searchByISBN(std::string &isbn, std::vector<Book> &results) {
+void Library::searchByISBN(const std::string& isbn, vBook& results) const {
   results.clear();
-  for (auto aPair : books) {
+  for (const auto& aPair : books) {
     if (aPair.second.getISBN() == isbn) {
       results.emplace_back(aPair.second);
     }
   }
 }
 
-void Library::searchByTitle(std::string &title, std::vector<Book> &results) {
+void Library::searchByTitle(const std::string& title, vBook& results) const {
   results.clear();
-  for (auto aPair : books) {
+  for (const auto& aPair : books) {
     if (aPair.second.getTitle() == title) {
       results.emplace_back(aPair.second);
       // break;
@@ -56,14 +67,14 @@ void Library::searchByTitle(std::string &title, std::vector<Book> &results) {
   }
 }
 
-void Library::serialize() {
-  std::ofstream ofs("library_data.txt");
+void Library::saveToFile(const std::string& path) const {
+  std::ofstream ofs(path);
   boost::archive::text_oarchive oa(ofs);
   oa << *this;
 }
 
-void Library::deserialize() {
-  std::ifstream ifs("library_data.txt");
+void Library::loadFromFile(const std::string& path) {
+  std::ifstream ifs(path);
   if (ifs.is_open()) {
     boost::archive::text_iarchive ia(ifs);
     ia >> *this;

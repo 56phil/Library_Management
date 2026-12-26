@@ -32,6 +32,22 @@ lms
 *.out
 *.app
 
+# Build trees
+/build/
+/compile_commands.json
+/.cache/
+
+# Debug symbols
+*.dSYM/
+
+# Editor and OS noise
+.DS_Store
+
+# Xcode leftovers
+Developer/
+
+# Legacy hand-written build script, replaced by CMake
+/makefile
+
 # test data
 library_data.txt
-

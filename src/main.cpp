@@ -54,74 +54,96 @@ approach, challenges faced, and how you overcame them. Also, include
 instructions on how to run your program.
 */
 
-#include <ncurses.h>
-
-#include <cstdio>
-/* #include <iostream> */
-
 #include "book.hpp"
 #include "library.hpp"
-class Book;    // forward declaration
-class Library; // forward declaration
-
 #include "lms_project.hpp"
+#include "pagination.hpp"
+#include "winz.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <ncurses.h>
+#include <random>
+#include <string>
 
 // prototypes
-int lastColForThis(WINDOW *, std::string);
-int lastRowInWin(WINDOW *);
+int lastColForThis(WINDOW*, std::string);
 int maxSizeInVector(vString);
-int midColInWin(WINDOW *);
-int midRowInWin(WINDOW *);
-void addBookToLibrary(Library &);
+int midRowInWin(WINDOW*);
+void addBookToLibrary(Library&);
 void clearScreen();
-void displayBook(WINDOW *, Book &, ul r = 5, ul t = 1, ul a = 23, ul i = 45,
+void displayBook(WINDOW*, Book&, ul r = 5, ul t = 1, ul a = 23, ul i = 45,
                  ul maxW = 18);
-void displayBookPrompt(WINDOW *);
-void displayCatalog(Library &);
+void displayBookPrompt(WINDOW*);
+void displayCatalog(Library&);
 void displayCurrentPage(vBook, ul, ul, ul, ul, ul = 3);
-void displayHeader(WINDOW *, ul = 3, ul = 1, ul = 23, ul = 45, ul = -1);
+void displayHeader(WINDOW*, ul = 3, ul = 1, ul = 23, ul = 45, ul = -1);
 void displayHelp();
 void displayMenu();
-void displayOneBook(Book &);
+void displayOneBook(Book&);
 void displayPaginationMessage(ul, ul, ul);
-void displayStringAtCenter(WINDOW *, std::string, ul);
+void displayStringAtCenter(WINDOW*, std::string, ul);
 void displayWindowSizes();
-void displyBookVector(vBook &);
-void getAuthor(Book &, char buff[512]);
-void getBookData(WINDOW *, Book &);
-void getISBN(Book &, char buff[512]);
-void getMinColSizes(vBook &, ul &, ul &, ul &);
-void getTitle(Book &, char buff[512]);
-void handleResize(ul signal);
-void paginate(const vBook &, vvBook &);
-void removeBookFromLibrary(Library &);
+void displyBookVector(vBook&);
+void getAuthor(Book&, char buff[512]);
+void getBookData(WINDOW*, Book&);
+void getISBN(Book&, char buff[512]);
+void getMinColSizes(vBook&, ul&, ul&, ul&);
+void getTitle(Book&, char buff[512]);
+void handleResize(ul key);
+void paginate(const vBook&, vvBook&);
+void removeBookFromLibrary(Library&);
 void resetIWin();
 void resetMWin();
 void resetOWin();
 void resetScreen();
-void resizeWhileInCatalog(vBook &, vvBook &, ul &, ul);
-void searchUsingAuthor(Library &);
-void searchUsingISBN(Library &);
-void searchUsingTitle(Library &);
-void sortCatalogAuthor(vBook &books, vvBook &pages, ul &cpn, ul maxLn);
-void sortCatalogISBN(vBook &books, vvBook &pages, ul &cpn, ul maxLn);
-void sortCatalogTitle(vBook &books, vvBook &pages, ul &cpn, ul maxLn);
-void tag(WINDOW *, std::string, ul r = 1);
-void tuiLoop(Library &);
+void resizeWhileInCatalog(vBook&, vvBook&, ul&, ul);
+void searchUsingAuthor(Library&);
+void searchUsingISBN(Library&);
+void searchUsingTitle(Library&);
+void sortCatalogAuthor(vBook& books, vvBook& pages, ul& cpn);
+void sortCatalogISBN(vBook& books, vvBook& pages, ul& cpn);
+void sortCatalogTitle(vBook& books, vvBook& pages, ul& cpn);
+void tag(WINDOW*, std::string, ul r = 1);
+void tuiLoop(Library&);
 
 // global variables
-WINDOW *oWin;
-WINDOW *mWin;
-WINDOW *iWin;
+WINDOW* oWin = nullptr;
+WINDOW* mWin = nullptr;
+WINDOW* iWin = nullptr;
 vString jokes;
 
+void printUsage(std::ostream& out, const char* program) {
+  out << "Usage: " << program << " [--help]\n"
+      << "\n"
+      << "Interactive library management system driven by ncurses.\n"
+      << "With no arguments it opens the catalog of " << kLibraryDataFile
+      << ".\n"
+      << "\n"
+      << "Options:\n"
+      << "  -h, --help  show this help and exit\n";
+}
+
 /* main
-   gets: usual cli parameters which are ignored
-   returns: ul 0
+   gets: cli parameters; only --help is understood
+   returns: int 0
    set curses with three windows, loads library data, enters tui looop, stores
    library, terminates curses, and clears the screen.
  */
-int main() {
+int main(int argc, char* argv[]) {
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg(argv[i]);
+    if (arg == "-h" || arg == "--help") {
+      printUsage(std::cout, argv[0]);
+      return 0;
+    }
+    std::cerr << "Unknown argument: " << arg << '\n';
+    printUsage(std::cerr, argv[0]);
+    return 1;
+  }
+
   initscr();
   refresh();
   cbreak();
@@ -162,9 +184,15 @@ int main() {
   ul iShare(5); // screen height for bottom two windows
   ul oShare(screenHeight - iShare - iShare);
 
-  oWin = newwin(oShare, screenWidth, 0, 0);
-  mWin = newwin(iShare, screenWidth, oShare, 0);
-  iWin = newwin(iShare, screenWidth, oShare + iShare, 0);
+  const int width = static_cast<int>(screenWidth);
+  const Winz oWindow(static_cast<int>(oShare), width, 0, 0);
+  const Winz mWindow(static_cast<int>(iShare), width, static_cast<int>(oShare),
+                     0);
+  const Winz iWindow(static_cast<int>(iShare), width,
+                     static_cast<int>(oShare + iShare), 0);
+  oWin = oWindow.get();
+  mWin = mWindow.get();
+  iWin = iWindow.get();
 
   if (has_colors()) {
     start_color();
@@ -184,11 +212,11 @@ int main() {
   }
 
   Library dLibrary;
-  dLibrary.deserialize();
+  dLibrary.loadFromFile(kLibraryDataFile);
 
   tuiLoop(dLibrary);
 
-  dLibrary.serialize();
+  dLibrary.saveToFile(kLibraryDataFile);
 
   endwin();
 
@@ -196,11 +224,11 @@ int main() {
   return 0;
 }
 
-void handleResize(ul signal) {
+void handleResize(ul key) {
   std::random_device rd;
   std::mt19937 generator(rd());
   std::shuffle(jokes.begin(), jokes.end(), generator);
-  if (signal == KEY_RESIZE) {
+  if (key == KEY_RESIZE) {
     ul screenWidth, screenHeight;
     getmaxyx(stdscr, screenHeight, screenWidth);
 
@@ -216,7 +244,7 @@ void handleResize(ul signal) {
                screenWidth);
       displayStringAtCenter(oWin, buff, midRowInWin(oWin) + 1);
       refresh();
-      int ch = getch();
+      getch();
     }
     ul iShare(5);
     ul oShare(screenHeight - 10);
@@ -239,7 +267,7 @@ void handleResize(ul signal) {
 
  */
 
-void tuiLoop(Library &dLibrary) {
+void tuiLoop(Library& dLibrary) {
   int ch('h');
   do {
     curs_set(0);
@@ -295,7 +323,7 @@ void resetScreen() {
   resetIWin();
 }
 
-void addBookToLibrary(Library &aLibrary) {
+void addBookToLibrary(Library& aLibrary) {
   Book aBook;
   vBook results;
   ul resp;
@@ -330,7 +358,7 @@ void addBookToLibrary(Library &aLibrary) {
   resetMWin();
 }
 
-void removeBookFromLibrary(Library &aLibrary) {
+void removeBookFromLibrary(Library& aLibrary) {
   Book aBook;
   vBook results;
   char buff[512];
@@ -346,15 +374,14 @@ void removeBookFromLibrary(Library &aLibrary) {
   } else if (aLibrary.removeBook(aBook)) {
     displayHeader(mWin, 1);
     displayBook(mWin, results.front(), midRowInWin(mWin));
-    char buff[512];
-    snprintf(buff, 127, "The collection is down to %lu books.",
-             aLibrary.size());
-    tag(mWin, buff, midRowInWin(mWin));
+    char msg[512];
+    snprintf(msg, 127, "The collection is down to %lu books.", aLibrary.size());
+    tag(mWin, msg, midRowInWin(mWin));
   }
   wrefresh(mWin);
 }
 
-void searchUsingTitle(Library &aLibrary) {
+void searchUsingTitle(Library& aLibrary) {
   Book aBook;
   char buff[512];
   getTitle(aBook, buff);
@@ -373,7 +400,7 @@ void searchUsingTitle(Library &aLibrary) {
   }
 }
 
-void searchUsingAuthor(Library &aLibrary) {
+void searchUsingAuthor(Library& aLibrary) {
   char buff[512];
   Book aBook;
   getAuthor(aBook, buff);
@@ -391,14 +418,14 @@ void searchUsingAuthor(Library &aLibrary) {
     std::string s0("Books by " + aBook.getAuthor() + ":");
     displayStringAtCenter(oWin, s0, 1);
     std::sort(results.begin(), results.end(),
-              [](const Book &book1, const Book &book2) {
+              [](const Book& book1, const Book& book2) {
                 return book1.getTitle() < book2.getTitle();
               });
     displyBookVector(results);
   }
 }
 
-void searchUsingISBN(Library &aLibrary) {
+void searchUsingISBN(Library& aLibrary) {
   Book aBook;
   char buff[512];
   getISBN(aBook, buff);
@@ -417,7 +444,7 @@ void searchUsingISBN(Library &aLibrary) {
   }
 }
 
-void getTitle(Book &aBook, char buff[512]) {
+void getTitle(Book& aBook, char buff[512]) {
   displayBookPrompt(iWin);
   resetIWin();
   echo();
@@ -431,7 +458,7 @@ void getTitle(Book &aBook, char buff[512]) {
   resetIWin();
 }
 
-void getAuthor(Book &aBook, char buff[512]) {
+void getAuthor(Book& aBook, char buff[512]) {
   displayBookPrompt(iWin);
   resetIWin();
   echo();
@@ -445,7 +472,7 @@ void getAuthor(Book &aBook, char buff[512]) {
   resetIWin();
 }
 
-void getISBN(Book &aBook, char buff[512]) {
+void getISBN(Book& aBook, char buff[512]) {
   displayBookPrompt(iWin);
   resetIWin();
   echo();
@@ -481,7 +508,7 @@ method: calculate & print number of spaces needed for padding.
 print the string. When the string is too large, the string is spit
 into two strings of roughly equal size.
 */
-void displayStringAtCenter(WINDOW *aWin, std::string str, ul onRow) {
+void displayStringAtCenter(WINDOW* aWin, std::string str, ul onRow) {
   ul maxRows, maxCols;
   getmaxyx(aWin, maxRows, maxCols);
   onRow = onRow > maxRows ? maxRows : onRow;
@@ -508,7 +535,7 @@ void displayStringAtCenter(WINDOW *aWin, std::string str, ul onRow) {
   wrefresh(aWin);
 }
 
-void displayBook(WINDOW *aWin, Book &b, ul r, ul tPos, ul aPos, ul iPos,
+void displayBook(WINDOW* aWin, Book& b, ul r, ul tPos, ul aPos, ul iPos,
                  ul maxW) {
   std::string tt(b.getTitle());
   if (tt.size() > maxW) {
@@ -529,7 +556,7 @@ void displayBook(WINDOW *aWin, Book &b, ul r, ul tPos, ul aPos, ul iPos,
   mvwprintw(aWin, r, iPos, ti.c_str());
 }
 
-void displayCatalog(Library &aLibrary) {
+void displayCatalog(Library& aLibrary) {
   ul r(1);
   werase(oWin);
   resetOWin();
@@ -561,8 +588,7 @@ void displayMenu() {
   std::string m7("r: Remove a book");
   std::string m8("x: eXit Library");
   vString menuDetail({m1, m2, m3, m4, m5, m6, m7, m8});
-  ul maxRows, maxCols;
-  getmaxyx(oWin, maxRows, maxCols);
+  const ul maxCols = getmaxx(oWin);
 
   displayStringAtCenter(oWin, l1, 1);
   displayStringAtCenter(oWin, m0, 3);
@@ -570,17 +596,6 @@ void displayMenu() {
   for (auto s : menuDetail) {
     mvwprintw(oWin, r++, c, s.c_str());
   }
-}
-
-/* lastRowInWin
-   gets: WINDOW pointer
-   returns: ul
-   objective: return the number of last useable row
- */
-int lastRowInWin(WINDOW *aWin) {
-  ul maxRows, maxCols;
-  getmaxyx(aWin, maxRows, maxCols);
-  return maxRows;
 }
 
 /* maxSizeInVector
@@ -602,9 +617,8 @@ int maxSizeInVector(vString sv) {
    objective: return the starting position of given string so that it is right
    justified
  */
-int lastColForThis(WINDOW *aWin, std::string str) {
-  ul maxRows, maxCols;
-  getmaxyx(aWin, maxRows, maxCols);
+int lastColForThis(WINDOW* aWin, std::string str) {
+  const ul maxCols = getmaxx(aWin);
   return maxCols - str.size() - 1;
 }
 
@@ -613,7 +627,7 @@ int lastColForThis(WINDOW *aWin, std::string str) {
    returns: nothing
    objective: put the string on the far right side of the bottom row.
  */
-void tag(WINDOW *aWin, std::string str, ul r) {
+void tag(WINDOW* aWin, std::string str, ul r) {
   mvwprintw(aWin, r, lastColForThis(aWin, str), str.c_str());
 }
 
@@ -621,9 +635,8 @@ void tag(WINDOW *aWin, std::string str, ul r) {
  calculates good column positions for Title, Author, and ISBN
  Minimum column widths provided in l, c, r.
  */
-void catalogSizing(ul &l, ul &c, ul &r, ul &lef, ul &cen, ul &rig, ul &maxW) {
-  ul maxRows, maxCols;
-  getmaxyx(oWin, maxRows, maxCols);
+void catalogSizing(ul& l, ul& c, ul& r, ul& lef, ul& cen, ul& rig, ul& maxW) {
+  const ul maxCols = getmaxx(oWin);
   maxW = maxCols / 3 - 12;
   ul l0 = l > maxW ? maxW : l;
   ul c0 = c > maxW ? maxW : c;
@@ -649,16 +662,13 @@ void catalogSizing(ul &l, ul &c, ul &r, ul &lef, ul &cen, ul &rig, ul &maxW) {
    method: locates the center, displays the header, traverses the vector
    displaying title, author, and ISBN using the displayBook function.
  */
-void displyBookVector(vBook &books) {
+void displyBookVector(vBook& books) {
   if (books.empty()) {
     return;
   }
   ul l, c, r, lef, cen, rig, maxW;
   getMinColSizes(books, l, c, r);
-  ul maxRows, maxCols;
-  getmaxyx(oWin, maxRows, maxCols);
   catalogSizing(l, c, r, lef, cen, rig, maxW);
-  const ul maxLn(maxRows - 3);
   vvBook pages;
   paginate(books, pages);
   ul cpn(0);  // current page number - 1 (pages index)
@@ -678,11 +688,11 @@ void displyBookVector(vBook &books) {
     } else if (ch == 'l') { // last page
       cpn = pages.size() - 1;
     } else if (ch == 't') { // sort using title
-      sortCatalogTitle(books, pages, cpn, maxLn);
+      sortCatalogTitle(books, pages, cpn);
     } else if (ch == 'a') { // sort using author
-      sortCatalogAuthor(books, pages, cpn, maxLn);
+      sortCatalogAuthor(books, pages, cpn);
     } else if (ch == 'i') { // sort by isbn
-      sortCatalogISBN(books, pages, cpn, maxLn);
+      sortCatalogISBN(books, pages, cpn);
     } else {
       cpn = 0;
     }
@@ -699,7 +709,7 @@ void displyBookVector(vBook &books) {
   werase(mWin);
 }
 
-void getMinColSizes(vBook &books, ul &l, ul &c, ul &r) {
+void getMinColSizes(vBook& books, ul& l, ul& c, ul& r) {
   l = 5; // "Title".size();
   c = 6; // "Author".size();
   r = 4; // "ISBN".size();
@@ -713,27 +723,27 @@ void getMinColSizes(vBook &books, ul &l, ul &c, ul &r) {
   r += 2;
 }
 
-void sortCatalogAuthor(vBook &books, vvBook &pages, ul &cpn, ul maxLn) {
+void sortCatalogAuthor(vBook& books, vvBook& pages, ul& cpn) {
   std::sort(books.begin(), books.end(),
-            [](const Book &book1, const Book &book2) {
+            [](const Book& book1, const Book& book2) {
               return book1.getAuthor() < book2.getAuthor();
             });
   cpn = 0;
   paginate(books, pages);
 }
 
-void sortCatalogTitle(vBook &books, vvBook &pages, ul &cpn, ul maxLn) {
+void sortCatalogTitle(vBook& books, vvBook& pages, ul& cpn) {
   std::sort(books.begin(), books.end(),
-            [](const Book &book1, const Book &book2) {
+            [](const Book& book1, const Book& book2) {
               return book1.getTitle() < book2.getTitle();
             });
   cpn = 0;
   paginate(books, pages);
 }
 
-void sortCatalogISBN(vBook &books, vvBook &pages, ul &cpn, ul maxLn) {
+void sortCatalogISBN(vBook& books, vvBook& pages, ul& cpn) {
   std::sort(books.begin(), books.end(),
-            [](const Book &book1, const Book &book2) {
+            [](const Book& book1, const Book& book2) {
               return book1.getISBN() < book2.getISBN();
             });
   cpn = 0;
@@ -758,37 +768,24 @@ void displayPaginationMessage(ul cpn, ul pc, ul bc) {
   resetMWin();
 }
 
-void displayHeader(WINDOW *aWin, ul r, ul lef, ul cen, ul rig, ul cpn) {
+void displayHeader(WINDOW* aWin, ul r, ul lef, ul cen, ul rig, ul cpn) {
   Book aBook;
   aBook.clear();
   aBook.setAuthor("Author");
   aBook.setTitle("Title");
   aBook.setISBN("ISBN");
   displayBook(aWin, aBook, r, lef, cen, rig);
-  if (cpn >= 0) {
-    mvwprintw(aWin, r, rig + 16, "Page %lu", cpn + 1);
-  }
+  mvwprintw(aWin, r, rig + 16, "Page %lu", cpn + 1);
 }
 
 /*
  segment a collection of books ulo a collection of pages. Each page is a
  collection of books of a number that won't overfill the window.
 */
-void paginate(const vBook &books, vvBook &pages) {
+void paginate(const vBook& books, vvBook& pages) {
   ul maxLn(getmaxy(oWin) - 5);
   maxLn = maxLn < 1 ? 1 : maxLn;
-
-  pages.clear();
-  vBook t0;
-  t0.clear();
-  pages.emplace_back(t0);
-  for (auto b : books) {
-    if (pages.back().size() > maxLn) {
-      vBook tn;
-      pages.emplace_back(tn);
-    }
-    pages.back().emplace_back(b);
-  }
+  pages = paginateBooks(books, maxLn);
 }
 
 // cpn: current page number
@@ -821,9 +818,9 @@ void resetIWin() {
   wrefresh(iWin);
 }
 
-int midRowInWin(WINDOW *aWin) { return getmaxy(aWin) >> 1; }
-
-int midColInWin(WINDOW *aWin) { return getmaxx(aWin) >> 1; }
+int midRowInWin(WINDOW* aWin) {
+  return getmaxy(aWin) >> 1;
+}
 
 void displayWindowSizes() {
   ul sW, sH;
@@ -849,21 +846,21 @@ void displayWindowSizes() {
   resetOWin();
 }
 
-void resizeWhileInCatalog(vBook &books, vvBook &pages, ul &cpn, ul ch) {
+void resizeWhileInCatalog(vBook& books, vvBook& pages, ul& cpn, ul ch) {
   handleResize(ch);
   paginate(books, pages);
   cpn = 0;
   displayPaginationMessage(cpn, books.size(), pages.size());
 }
 
-void displayBookPrompt(WINDOW *aWin) {
+void displayBookPrompt(WINDOW* aWin) {
   wclear(aWin);
   mvwprintw(aWin, 1, 2, "Title: ");
   mvwprintw(aWin, 2, 1, "Author: ");
   mvwprintw(aWin, 3, 3, "ISBN: ");
 }
 
-void getBookData(WINDOW *aWin, Book &aBook) {
+void getBookData(WINDOW* aWin, Book& aBook) {
   char buff[512];
   curs_set(1);
 
@@ -901,7 +898,7 @@ void getBookData(WINDOW *aWin, Book &aBook) {
   displayOneBook(aBook);
 }
 
-void displayOneBook(Book &aBook) {
+void displayOneBook(Book& aBook) {
   displayBookPrompt(mWin);
   mvwprintw(mWin, 1, 9, aBook.getTitle().c_str());
   mvwprintw(mWin, 2, 9, aBook.getAuthor().c_str());
